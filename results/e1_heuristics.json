@@ -45,9 +45,9 @@
     "share_empty": 0.062146892655367235
   },
   "misses": {
-    "comision > \u03b5": 17,
-    "token diferit (swap cross-chain)": 8,
-    "laten\u021b\u0103 > \u0394": 5,
-    "comision negativ": 3
+    "different token (cross-chain swap)": 8,
+    "fee > \u03b5": 17,
+    "negative fee": 3,
+    "latency > \u0394": 5
   }
 }

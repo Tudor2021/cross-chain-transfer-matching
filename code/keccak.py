@@ -1,7 +1,7 @@
-"""Implementare minimală Keccak-256 (varianta folosită de Ethereum), doar biblioteca standard.
+"""Minimal Keccak-256 implementation (the variant used by Ethereum), standard library only.
 
-Folosită pentru a calcula topic0 al evenimentelor (keccak256 al semnăturii evenimentului).
-Notă: hashlib.sha3_256 NU este echivalent (SHA-3 folosește alt padding).
+Used to compute topic0 of the events (keccak256 of the event signature).
+Note: hashlib.sha3_256 is NOT equivalent (SHA-3 uses a different padding).
 """
 
 _RC = [

@@ -1,11 +1,11 @@
-"""Rulează experimentele studiului de caz și scrie rezultatele în rezultate/.
+"""Runs the case study experiments and writes the results to results/.
 
-    python3 cod/experiments.py --tag 2026-11-24_24h
+    python3 code/experiments.py --tag 2026-11-24_24h
 
-E0 – descrierea datelor (latență, comision, distribuția pe tokeni) din ground truth
-E1 – RQ1: cât de bine leagă euristicile transferurile (B0, B1, B2 vs. H1, H2)
-E2 – RQ2: cât scade performanța când sumele sunt împărțite în k = 1..5 bucăți
-E3 – RQ3: sensibilitatea la fereastra de timp Δ și la toleranța de comision ε
+E0 – description of the data (latency, fee, token distribution) from the ground truth
+E1 – RQ1: how well the heuristics link transfers (B0, B1, B2 vs. H1, H2)
+E2 – RQ2: how much performance drops when amounts are split into k = 1..10 pieces
+E3 – RQ3: sensitivity to the time window Δ and to the fee tolerance ε
 """
 
 import argparse
@@ -19,12 +19,12 @@ from model import (Params, ambiguity, build_view, fit_fee_model, flow_metrics, m
                    split_adversary)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "rezultate")
+OUT = os.path.join(ROOT, "results")
 
-DEFAULT = Params(delta=600, eps=0.01)          # fixați a priori, înainte de a vedea rezultatele
+DEFAULT = Params(delta=600, eps=0.01)          # fixed a priori, before seeing the results
 STRATEGIES = ["B0", "B1", "B2", "H1", "H2"]
-NAMES = {"B0": "B0 aleator", "B1": "B1 doar sumă", "B2": "B2 doar timp",
-         "H1": "H1 sumă+timp", "H2": "H2 +adresă"}
+NAMES = {"B0": "B0 random", "B1": "B1 amount only", "B2": "B2 time only",
+         "H1": "H1 amount+time", "H2": "H2 +address"}
 
 
 def load(tag):
@@ -62,7 +62,7 @@ def e1(D, W, G):
     res = {}
     for s in STRATEGIES:
         m = metrics(match(D, W, DEFAULT, s), G)
-        if s == "B0":   # media pe 10 rulări aleatoare
+        if s == "B0":   # average over 10 random runs
             runs = [metrics(match(D, W, DEFAULT, s, seed=i), G) for i in range(10)]
             for k in ("precision", "recall", "f1"):
                 m[k] = statistics.mean(r[k] for r in runs)
@@ -72,7 +72,7 @@ def e1(D, W, G):
 
 
 def e1b(D, W, G):
-    """E1b – robustețea la ambiguitate: lărgim artificial Δ și ε ca să crească numărul de candidați."""
+    """E1b – robustness to ambiguity: we widen Δ and ε on purpose to get more candidates."""
     regimes = [(600, 0.01), (3600, 0.05), (6 * 3600, 0.05), (6 * 3600, 0.2)]
     out = []
     for dl, ep in regimes:
@@ -85,7 +85,7 @@ def e1b(D, W, G):
 
 
 def misses(D, W, G):
-    """De ce rămân nelegate perechile reale în configurația implicită (H1)."""
+    """Why real pairs stay unlinked in the default configuration (H1)."""
     dm, wm = {d.uid: d for d in D}, {w.uid: w for w in W}
     M = match(D, W, DEFAULT, "H1")
     c = Counter()
@@ -93,15 +93,15 @@ def misses(D, W, G):
         d, w = dm[du], wm[wu]
         phi = (d.amount - w.amount) / d.amount
         if d.token != w.token:
-            c["token diferit (swap cross-chain)"] += 1
+            c["different token (cross-chain swap)"] += 1
         elif phi < 0:
-            c["comision negativ"] += 1
+            c["negative fee"] += 1
         elif phi > DEFAULT.eps:
-            c["comision > ε"] += 1
+            c["fee > ε"] += 1
         elif w.t - d.t > DEFAULT.delta:
-            c["latență > Δ"] += 1
+            c["latency > Δ"] += 1
         else:
-            c["pierdută în asignare (conflict)"] += 1
+            c["lost in assignment (conflict)"] += 1
     return dict(c)
 
 
@@ -132,7 +132,7 @@ def e3(D, W, G):
     epss = [0.001, 0.0025, 0.005, 0.01, 0.02, 0.05]
     grid = [[metrics(match(D, W, Params(delta=dl, eps=ep), "H1"), G)["f1"] for dl in deltas]
             for ep in epss]
-    # cât variază F1 când modificăm un singur parametru (celălalt fixat la valoarea implicită)
+    # how much F1 varies when only one parameter changes (the other stays at its default)
     row = grid[epss.index(DEFAULT.eps)]
     col = [grid[i][deltas.index(DEFAULT.delta)] for i in range(len(epss))]
     return {"deltas": deltas, "eps": epss, "f1": grid,
@@ -148,7 +148,7 @@ def save(name, obj):
             json.dump(obj, f, indent=2)
         else:
             f.write(obj)
-    print("scris", os.path.relpath(path, ROOT))
+    print("wrote", os.path.relpath(path, ROOT))
 
 
 def main():
@@ -158,32 +158,32 @@ def main():
     D, W, G = build_view(*load(a.tag))
 
     d0 = describe(D, W, G)
-    save("e0_descriere.json", d0)
+    save("e0_description.json", d0)
 
     r1 = e1(D, W, G)
     r1["misses"] = misses(D, W, G)
-    save("e1_euristici.json", r1)
-    save("e1b_ambiguitate.json", e1b(D, W, G))
-    save("e1_euristici.svg", svgplot.grouped_bars(
-        "E1 – legarea transferurilor (Δ=600 s, ε=1%)", ["Precision", "Recall", "F1"],
+    save("e1_heuristics.json", r1)
+    save("e1b_ambiguity.json", e1b(D, W, G))
+    save("e1_heuristics.svg", svgplot.grouped_bars(
+        "E1 – linking transfers (Δ=600 s, ε=1%)", ["Precision", "Recall", "F1"],
         [NAMES[s] for s in STRATEGIES],
         {NAMES[s]: [r1[s]["precision"], r1[s]["recall"], r1[s]["f1"]] for s in STRATEGIES}))
 
     r2 = e2(D, W, G)
     save("e2_split.json", r2)
-    series = {"H1 valoare": r2["results"]["H1"]["value_traced"],
-              "H1 flux detectat": r2["results"]["H1"]["flow_detected"],
-              "ε=5% valoare": r2["results"]["H1 ε=5%"]["value_traced"],
-              "ε=5% precizie": r2["results"]["H1 ε=5%"]["precision"]}
+    series = {"H1 value": r2["results"]["H1"]["value_traced"],
+              "H1 flow detected": r2["results"]["H1"]["flow_detected"],
+              "ε=5% value": r2["results"]["H1 ε=5%"]["value_traced"],
+              "ε=5% precision": r2["results"]["H1 ε=5%"]["precision"]}
     save("e2_split.svg", svgplot.lines(
-        "E2 – împărțirea sumei în k bucăți (50 fluxuri, 10 rulări)", r2["k"], list(series), series,
-        "k (numărul de bucăți)", "fracțiune", ymin=0.8))
+        "E2 – splitting the amount into k pieces (50 flows, 10 runs)", r2["k"], list(series), series,
+        "k (number of pieces)", "share", ymin=0.8))
 
     r3 = e3(D, W, G)
-    save("e3_sensibilitate.json", r3)
-    save("e3_sensibilitate.svg", svgplot.heatmap(
-        "E3 – F1 pentru H1 în funcție de Δ și ε", [f"{d}s" for d in r3["deltas"]],
-        [f"{e * 100:g}%" for e in r3["eps"]], r3["f1"], "fereastra de timp Δ", "toleranța ε"))
+    save("e3_sensitivity.json", r3)
+    save("e3_sensitivity.svg", svgplot.heatmap(
+        "E3 – F1 of H1 by Δ and ε", [f"{d}s" for d in r3["deltas"]],
+        [f"{e * 100:g}%" for e in r3["eps"]], r3["f1"], "time window Δ", "tolerance ε"))
 
 
 if __name__ == "__main__":

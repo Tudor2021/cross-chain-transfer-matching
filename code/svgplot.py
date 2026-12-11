@@ -1,4 +1,4 @@
-"""Grafice SVG simple, fără dependențe externe (bare, linii, heatmap)."""
+"""Simple SVG charts without external dependencies (bars, lines, heatmap)."""
 
 from html import escape
 
@@ -29,7 +29,7 @@ def _yaxis(ymax, ticks=5, fmt="{:.2f}", ymin=0.0):
 
 
 def grouped_bars(title, groups, series, values, ylabel="", ymax=1.0):
-    """values[s][g] = înălțimea barei pentru seria s în grupul g."""
+    """values[s][g] = height of the bar for series s in group g."""
     pw, ph = W - ML - MR, H - MT - MB
     gw = pw / len(groups)
     bw = gw * 0.8 / len(series)
@@ -74,7 +74,7 @@ def lines(title, xs, series, values, xlabel="", ylabel="", ymax=1.0, ymin=0.0):
 
 
 def heatmap(title, xs, ys, grid, xlabel="", ylabel=""):
-    """grid[iy][ix]; culorile sunt normalizate pe intervalul [min, max] al valorilor."""
+    """grid[iy][ix]; colours are normalized over the [min, max] range of the values."""
     pw, ph = W - ML - MR - 40, H - MT - MB
     cw, ch = pw / len(xs), ph / len(ys)
     flat = [v for row in grid for v in row]

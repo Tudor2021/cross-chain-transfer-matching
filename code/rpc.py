@@ -1,4 +1,4 @@
-"""Client JSON-RPC minimal (doar biblioteca standard) cu reîncercări și mai multe endpoint-uri publice."""
+"""Minimal JSON-RPC client (standard library only) with retries and several public endpoints."""
 
 import json
 import time
@@ -10,15 +10,15 @@ ENDPOINTS = {
     42161: ["https://arb1.arbitrum.io/rpc", "https://arbitrum-one-rpc.publicnode.com"],
 }
 
-# Noduri publice care servesc eth_getLogs și pentru blocuri mai vechi (max. 50 blocuri / cerere).
-# publicnode le tratează drept „archive requests” și cere token.
+# Public nodes that also serve eth_getLogs for older blocks (max. 50 blocks per request).
+# publicnode treats those as "archive requests" and asks for a token.
 LOG_ENDPOINTS = {
     1: (["https://ethereum-public.nodies.app", "https://eth-pokt.nodies.app"], 50),
     42161: (ENDPOINTS[42161], 100_000),
 }
 
 
-BLOCK_TIME = {1: 12.0, 42161: 0.25}   # secunde, aproximativ
+BLOCK_TIME = {1: 12.0, 42161: 0.25}   # seconds, approximate
 
 
 class RpcError(RuntimeError):
@@ -53,7 +53,7 @@ class Rpc:
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
                 last = e
             time.sleep(1.5 * (attempt + 1))
-        raise RpcError(f"{method} a eșuat pe chain {self.chain_id}: {last}")
+        raise RpcError(f"{method} failed on chain {self.chain_id}: {last}")
 
     def block_number(self) -> int:
         return int(self.call("eth_blockNumber", []), 16)
@@ -63,7 +63,7 @@ class Rpc:
         return int(blk["timestamp"], 16)
 
     def block_timestamps(self, numbers, batch: int = 50) -> dict:
-        """Timestamp-urile mai multor blocuri, prin cereri JSON-RPC grupate (batch)."""
+        """Timestamps of several blocks, using batched JSON-RPC requests."""
         out, numbers = {}, sorted(set(numbers))
         for i in range(0, len(numbers), batch):
             part = numbers[i:i + batch]
@@ -85,15 +85,15 @@ class Rpc:
                     pass
                 time.sleep(1.5 * (attempt + 1))
             else:
-                raise RpcError(f"batch timestamps a eșuat pe chain {self.chain_id}")
+                raise RpcError(f"batch timestamps failed on chain {self.chain_id}")
             time.sleep(self.pause)
         return out
 
     def block_at_or_after(self, ts: int) -> int:
-        """Primul bloc cu timestamp >= ts (căutare binară).
+        """First block with timestamp >= ts (binary search).
 
-        Limita inferioară se estimează din timpul mediu de bloc, ca să evităm blocurile foarte
-        vechi (pe Arbitrum, cele dinainte de Nitro răspund foarte încet).
+        The lower bound is estimated from the average block time, to avoid very old blocks
+        (on Arbitrum, those from before Nitro respond very slowly).
         """
         hi = self.block_number()
         now = self.block_timestamp(hi)
@@ -111,7 +111,7 @@ class Rpc:
         return lo
 
     def get_logs(self, address: str, topics: list, start: int, end: int, chunk: int):
-        """Descarcă log-urile în bucăți; înjumătățește bucata dacă endpoint-ul refuză intervalul."""
+        """Downloads the logs in chunks; halves the chunk if the endpoint refuses the range."""
         logs, cur = [], start
         while cur <= end:
             stop = min(cur + chunk - 1, end)

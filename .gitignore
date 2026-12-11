@@ -7,8 +7,8 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Secrete (chei API pentru explorere / RPC)
+# Secrets (API keys for explorers / RPC)
 .env
 
-# Fișiere generate la construirea raportului (PDF-ul final se versionează)
-raport/raport.html
+# Generated while building the report (the final PDF is versioned)
+report/report.html

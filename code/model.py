@@ -1,12 +1,12 @@
-"""Modelul formal al experimentelor: vederea observatorului, euristicile de legare, metricile.
+"""Formal model of the experiments: the observer's view, the matching heuristics, the metrics.
 
-Notații (vezi capitolul „Modelarea părții experimentale”):
-  D = depunerile observate pe lanțul sursă, d = (t_d, tok_d, a_d, addr_d)
-  W = plățile observate pe lanțul destinație, w = (t_w, tok_w, a_w, addr_w)
-  Δt(d,w) = t_w - t_d                (latența)
-  φ(d,w)  = (a_d - a_w) / a_d        (comisionul relativ)
-  C(d) = { w ∈ W : tok_w = tok_d, 0 <= Δt <= Δ, 0 <= φ <= ε }   (mulțimea de candidați)
-  Euristica produce o potrivire M ⊆ D × W, unu-la-unu, comparată cu ground truth G.
+Notation (see the chapter "Experimental model"):
+  D = deposits observed on the source chain, d = (t_d, tok_d, a_d, addr_d)
+  W = payouts observed on the destination chain, w = (t_w, tok_w, a_w, addr_w)
+  Δt(d,w) = t_w - t_d                (latency)
+  φ(d,w)  = (a_d - a_w) / a_d        (relative fee)
+  C(d) = { w ∈ W : tok_w = tok_d, 0 <= Δt <= Δ, 0 <= φ <= ε }   (candidate set)
+  The heuristic produces a one-to-one matching M ⊆ D × W, compared with the ground truth G.
 """
 
 import bisect
@@ -20,16 +20,16 @@ INF = float("inf")
 
 @dataclass(frozen=True)
 class Transfer:
-    uid: str            # identificator intern (hash tx + log index)
+    uid: str            # internal identifier (tx hash + log index)
     t: int              # timestamp (s)
-    token: str          # simbol normalizat
-    amount: float       # sumă în unități ale tokenului
-    addr: str           # depositor (sursă) / destinatar (destinație)
-    key: tuple          # (lanț sursă, depositId) – DOAR pentru evaluare, ascuns euristicii
+    token: str          # normalized symbol
+    amount: float       # amount in token units
+    addr: str           # depositor (source) / recipient (destination)
+    key: tuple          # (source chain, depositId) – ONLY for evaluation, hidden from the heuristic
 
 
 def build_view(deposits, fills):
-    """Construiește vederea observatorului (D, W) și ground truth-ul G din evenimentele decodate."""
+    """Builds the observer's view (D, W) and the ground truth G from the decoded events."""
     D, W = [], []
     for r in deposits:
         tin, tout = token_info(ETHEREUM, r["input_token"]), token_info(ARBITRUM, r["output_token"])
@@ -55,14 +55,14 @@ def ground_truth(D, W):
 
 @dataclass(frozen=True)
 class Params:
-    delta: float = 600.0     # Δ, fereastra de timp (s)
-    eps: float = 0.01        # ε, comisionul relativ maxim
-    alpha: float = 0.5       # ponderea timpului în cost
-    beta: float = 0.0        # bonusul pentru reutilizarea adresei (0 = dezactivat)
+    delta: float = 600.0     # Δ, time window (s)
+    eps: float = 0.01        # ε, maximum relative fee
+    alpha: float = 0.5       # weight of time in the cost
+    beta: float = 0.0        # bonus for address reuse (0 = disabled)
 
 
 class Index:
-    """Plățile grupate pe token și sortate după timp, pentru căutarea rapidă a candidaților."""
+    """Payouts grouped by token and sorted by time, for fast candidate lookup."""
 
     def __init__(self, W):
         self.by_token = {}
@@ -93,7 +93,7 @@ def cost(d, w, dt, phi, p: Params):
 
 
 def greedy_assignment(edges):
-    """Asignare unu-la-unu: muchiile se acceptă în ordinea crescătoare a costului."""
+    """One-to-one assignment: edges are accepted in increasing order of cost."""
     used_d, used_w, M = set(), set(), set()
     for c, du, wu in sorted(edges):
         if du not in used_d and wu not in used_w:
@@ -104,12 +104,12 @@ def greedy_assignment(edges):
 
 
 def match(D, W, p: Params, strategy: str = "H1", seed: int = 0):
-    """Strategii:
-    B0 random  – candidat aleator (fără criteriu de cost)
-    B1 amount  – doar suma: cel mai mic comision, fereastră de timp nelimitată
-    B2 time    – doar timpul: cea mai apropiată plată, sumă ignorată (a_w <= a_d)
-    H1         – sumă + timp, cost combinat, asignare globală
-    H2         – H1 + reutilizarea adresei între lanțuri
+    """Strategies:
+    B0 random  – random candidate (no cost criterion)
+    B1 amount  – amount only: lowest fee, 24-hour time window
+    B2 time    – time only: closest payout, amount ignored (a_w <= a_d)
+    H1         – amount + time, combined cost, global assignment
+    H2         – H1 + address reuse across chains
     """
     rng = random.Random(seed)
     if strategy == "B1":
@@ -139,7 +139,7 @@ def metrics(M, G):
 
 
 def ambiguity(D, W, p: Params):
-    """Statistici despre mulțimile de candidați C(d) (cât de „aglomerat” e spațiul de căutare)."""
+    """Statistics on the candidate sets C(d) (how crowded the search space is)."""
     idx = Index(W)
     sizes = [len(idx.candidates(d, p)) for d in D]
     n = len(sizes) or 1
@@ -149,10 +149,10 @@ def ambiguity(D, W, p: Params):
 
 
 def fit_fee_model(D, W, G, max_fee: float = 0.05):
-    """Modelul comisionului: φ(a) = c0 + g / a, estimat per token prin cele mai mici pătrate pe G.
+    """Fee model: φ(a) = c0 + g / a, estimated per token by least squares on G.
 
-    c0 = componenta proporțională (LP + marja relayerului), g = componenta fixă (gas), în unități
-    ale tokenului. Bucățile mici plătesc deci un comision relativ mai mare.
+    c0 = proportional component (LP + relayer margin), g = fixed component (gas), in token
+    units. Small pieces therefore pay a higher relative fee.
     """
     dm, wm = {d.uid: d for d in D}, {w.uid: w for w in W}
     pts = {}
@@ -173,14 +173,14 @@ def fit_fee_model(D, W, G, max_fee: float = 0.05):
 
 
 def split_adversary(D, W, G, k: int, n_flows: int, spread: float, seed: int = 0, fee_model=None):
-    """Modelul adversarului (E2): n_flows perechi reale devin fluxuri „ilicite” împărțite în k bucăți.
+    """Adversary model (E2): n_flows real pairs become "illicit" flows split into k pieces.
 
-    Pentru fiecare pereche reală (d, w) cu latența L și comisionul φ:
-      - suma a_d se împarte după ponderi Dirichlet(1,...,1): a_i = a_d * π_i
-      - bucata i se depune la t_d + U(0, spread) (sortate), din adrese noi (fără reutilizare)
-      - plata bucății i: t_i + L, sumă a_i * (1 - φ_i), către o adresă nouă, unde
-        φ_i = φ + g/a_i - g/a_d (componenta fixă g a comisionului se plătește pentru fiecare bucată)
-    Returnează (D', W', G', flows), unde flows mapează fiecare flux la perechile lui și la sume.
+    For each real pair (d, w) with latency L and fee φ:
+      - the amount a_d is split using Dirichlet(1,...,1) weights: a_i = a_d * π_i
+      - piece i is deposited at t_d + U(0, spread) (sorted), from new addresses (no reuse)
+      - payout of piece i: t_i + L, amount a_i * (1 - φ_i), to a new address, where
+        φ_i = φ + g/a_i - g/a_d (the fixed fee component g is paid for every piece)
+    Returns (D', W', G', flows), where flows maps each flow to its pairs and amounts.
     """
     rng = random.Random(seed)
     dmap, wmap = {d.uid: d for d in D}, {w.uid: w for w in W}
@@ -216,12 +216,12 @@ def split_adversary(D, W, G, k: int, n_flows: int, spread: float, seed: int = 0,
 
 
 def flow_metrics(M, flows):
-    """Metrici pe fluxuri ilicite.
+    """Metrics on illicit flows.
 
-    value_traced – media pe fluxuri a fracțiunii din valoare legată corect (fiecare flux cântărește
-                   la fel, ca să nu amestecăm unități de tokeni diferiți)
-    flow_detected – fracțiunea fluxurilor din care cel puțin o bucată este legată corect
-    pair_recall   – fracțiunea bucăților legate corect
+    value_traced  – average over flows of the share of value linked correctly (every flow weighs
+                    the same, so units of different tokens are not mixed)
+    flow_detected – share of flows with at least one piece linked correctly
+    pair_recall   – share of pieces linked correctly
     """
     fracs, detected, pair_tp, pair_n = [], 0, 0, 0
     for f in flows.values():

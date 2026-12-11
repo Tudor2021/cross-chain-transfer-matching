@@ -22,7 +22,7 @@ class KeccakTest(unittest.TestCase):
                          "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef")
 
     def test_across_topics(self):
-        # valori observate în log-urile reale ale SpokePool
+        # values observed in the real SpokePool logs
         self.assertEqual(DEPOSIT_TOPIC,
                          "0x32ed1a409ef04c7b0227189c3a103dc5ac10e775a15b785dcc510201f7c25ad3")
         self.assertEqual(FILL_TOPIC,

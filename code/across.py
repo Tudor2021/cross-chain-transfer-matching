@@ -1,7 +1,7 @@
-"""Constante și decodare pentru evenimentele bridge-ului Across (SpokePool, versiunea cu bytes32).
+"""Constants and decoding for the events of the Across bridge (SpokePool, bytes32 version).
 
-Across este folosit ca „laborator”: evenimentele lui conțin depositId, deci avem ground truth
-(perechile reale depunere–plată). Euristica evaluată NU folosește aceste câmpuri.
+Across serves as the test bed: its events contain depositId, which gives us the ground truth
+(the real deposit–payout pairs). The evaluated heuristic does NOT use these fields.
 """
 
 from keccak import event_topic
@@ -20,7 +20,7 @@ FILL_SIG = ("FilledRelay(bytes32,bytes32,uint256,uint256,uint256,uint256,uint256
 DEPOSIT_TOPIC = event_topic(DEPOSIT_SIG)
 FILL_TOPIC = event_topic(FILL_SIG)
 
-# (chain, adresă token) -> (simbol, zecimale). USDC.e este tratat ca USDC (aceeași unitate).
+# (chain, token address) -> (symbol, decimals). USDC.e is treated as USDC (same unit).
 TOKENS = {
     (ETHEREUM, "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"): ("WETH", 18),
     (ETHEREUM, "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"): ("USDC", 6),

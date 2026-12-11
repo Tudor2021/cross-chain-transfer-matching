@@ -1,4 +1,4 @@
-# Bibliografie
+# References
 
 [1] S. Meiklejohn *et al.*, "A fistful of bitcoins: Characterizing payments among men with no
 names," in *Proc. IMC*, 2013, pp. 127–140.
